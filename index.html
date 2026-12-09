@@ -432,7 +432,7 @@ $('#login-form').onsubmit = async e => {
   finally { busy(btn, false); }
 };
 function completeLogin(j, friend) {
-  S.token = j.token; S.user = j.user; S.boot = j;
+  S.token = j.token; S.user = j.user; S.boot = j; S.bootAt = Date.now();
   store.set('rn_last', j.user.name);
   store.set('rn_session', { token: j.token, name: j.user.name, exp: Date.now() + 11.5 * 3600e3 });
   bindUser();
@@ -763,7 +763,8 @@ async function renderCat() {
   grid.onclick = e => { const b = e.target.closest('[data-cat]'); if (b) go(`#app/${b.dataset.cat}/draw`); };
   renderLineBanner();
   // 背景更新統計
-  try { const j = await api('bootstrap'); S.boot = Object.assign(S.boot, j); S.user = j.user; draw(); } catch (e) {}
+  if (Date.now() - (S.bootAt || 0) < 60e3) return; // 剛登入或剛更新過就不重抓
+  try { const j = await api('bootstrap'); S.boot = Object.assign(S.boot, j); S.user = j.user; S.bootAt = Date.now(); draw(); } catch (e) {}
 }
 
 /* ---------------- 主畫面 ---------------- */
@@ -1215,17 +1216,20 @@ const Mock = (() => {
   if (qs.get('cat') && qs.get('no')) { try { sessionStorage.setItem('rn_pending', JSON.stringify({ cat: qs.get('cat'), no: qs.get('no'), act: qs.get('act') || '' })); } catch (e) {} }
   const lineCode = qs.get('code'), lineState = qs.get('state'), lineErr = qs.get('error');
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
-  try { S.cfg = await api('config'); } catch (e) { S.cfg = { line: { enabled: false } }; }
+  const sess = store.get('rn_session');
+  const hasSess = !!(sess && sess.token && sess.exp > Date.now());
+  if (hasSess) { S.token = sess.token; $('#loading').hidden = false; }
+  // 設定與登入狀態同時查詢，省一次等待
+  const [cfg, boot] = await Promise.all([
+    api('config').catch(() => ({ line: { enabled: false } })),
+    hasSess ? api('bootstrap').catch(() => null) : Promise.resolve(null),
+  ]);
+  S.cfg = cfg;
   if (lineOn()) { $('#lg-line').hidden = false; $('#lg-line-btn').onclick = () => startLine('login'); }
   if (lineErr) setTimeout(() => toast('已取消 LINE 登入', true), 300);
-  const sess = store.get('rn_session');
-  if (sess && sess.token && sess.exp > Date.now()) {
-    S.token = sess.token;
-    $('#loading').hidden = false;
-    try {
-      const j = await api('bootstrap');
-      S.boot = j; S.user = j.user; bindUser();
-    } catch (e) { S.token = null; store.del('rn_session'); }
+  if (hasSess) {
+    if (boot) { S.boot = boot; S.user = boot.user; S.bootAt = Date.now(); bindUser(); }
+    else { S.token = null; store.del('rn_session'); }
     $('#loading').hidden = true;
   }
   const last = store.get('rn_last'); if (last) $('#lg-name').value = last;
