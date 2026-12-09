@@ -331,6 +331,8 @@ dl.kv dd{margin:0;word-break:break-word}
  *  設定：部署 Google Apps Script 後，把 /exec 網址貼在這裡
  *  留空 = 示範模式（不連線，資料在瀏覽器記憶體）
  * ========================================================== */
+/* 名冊上傳時只計入這些人員：課別標題的 4 碼代號，或「等級」欄的職稱 */
+const ROSTER_RULE = { sections: { '1400': '品檢工場經理', '1404': 'NDT試驗課', '1405': 'NDT研測課' }, titles: ['行政助理'] };
 const API_URL = 'https://script.google.com/macros/s/AKfycbz5DEfdGfi5RQ9tr2zKoXc6PiPU5ILizkPsBmDcZHIzzL035mauCP0wzC0oKfHLdrNS2A/exec';
 
 /* ---------------- 小工具 ---------------- */
@@ -524,7 +526,7 @@ async function showUsers() {
   };
   const nAct = users.filter(u => u.active).length;
   $('#sheet-b').innerHTML = `<button class="btn ghost block" id="u-upload" style="margin-bottom:6px">📤 上傳名冊更新人員</button>
-    <p class="faint" style="font-size:12px;margin:0 0 14px">支援品工員工名冊 Excel（.xlsx）。會先顯示差異，確認後才更新。啟用中 ${nAct} 人／共 ${users.length} 人</p>
+    <p class="faint" style="font-size:12px;margin:0 0 14px">讀取品工員工名冊「名冊」工作表，只計入經理、NDT試驗課、NDT研測課與行政助理。會先顯示差異，確認後才更新。啟用中 ${nAct} 人／共 ${users.length} 人</p>
     <input type="file" id="u-file" accept=".xlsx,.xls,.csv" hidden>
     <input class="input" id="u-q" type="search" placeholder="搜尋姓名或課別" style="margin-bottom:10px">
     <p class="faint" style="font-size:12px;margin:0 0 10px">按「重設」會把該人員密碼恢復為姓名代號，並讓他在其他裝置上的登入失效。</p>
@@ -631,7 +633,7 @@ function parseRosterGrid(g) {
   const norm = v => String(v ?? '').replace(/[\s　]+/g, '');
   const cell = (r, c) => norm((g[r] || [])[c]);
   const isName = v => /^[㐀-鿿]{2,5}$/.test(v);
-  const codeOf = v => { const t = norm(v).replace(/\.0$/, ''); return /^\d{6}$/.test(t) ? t : ''; };
+  const codeOf = v => { const t = norm(v).replace(/\.0$/, ''); return /^[A-Za-z]?\d{6}$/.test(t) ? t : ''; }; // 一般為 6 碼數字；行政助理等可能是 y331401
   for (let r = 0; r < Math.min(g.length, 15); r++) {
     const h = (g[r] || []).map(norm);
     const ni = h.indexOf('姓名'), ci = h.indexOf('姓名代號'), si = h.findIndex(x => x === '課別' || x === '單位');
@@ -647,7 +649,7 @@ function parseRosterGrid(g) {
   const heads = [];
   g.forEach((row, r) => (row || []).forEach((v, c) => {
     const m = /^(.*[一-鿿].*?)(\d{4})$/.exec(norm(v));
-    if (m && !codeOf(v)) heads.push({ r, c, section: m[1] });
+    if (m && !codeOf(v)) heads.push({ r, c, section: m[1], no: m[2] });
   }));
   const out = [];
   g.forEach((row, r) => (row || []).forEach((v, c) => {
@@ -656,9 +658,22 @@ function parseRosterGrid(g) {
     for (let k = c - 1; k >= Math.max(0, c - 2); k--) if (isName(cell(r, k))) { nc = k; break; }
     if (nc < 0) return;
     const h = heads.filter(x => x.r < r && (x.c === nc || x.c === nc - 1)).sort((a, b) => b.r - a.r)[0];
-    out.push({ name: cell(r, nc), code, section: h ? h.section : '' });
+    out.push({ name: cell(r, nc), code, section: h ? h.section : '', sectionNo: h ? h.no : '', title: cell(r, c + 1) });
   }));
   return out;
+}
+/* 依 ROSTER_RULE 篩選；有課別代號的名冊才篩（表格式名冊沒有課別代號就全部計入） */
+function applyRosterRule(name, list) {
+  const hasNo = list.some(p => p.sectionNo);
+  if (!hasNo) return { name, people: list, excluded: [] };
+  const people = [], excluded = [];
+  list.forEach(p => {
+    const t = ROSTER_RULE.titles.find(x => (p.title || '').includes(x));
+    if (ROSTER_RULE.sections[p.sectionNo]) people.push({ name: p.name, code: p.code, section: p.section });
+    else if (t) people.push({ name: p.name, code: p.code, section: t });
+    else excluded.push(p);
+  });
+  return { name, people, excluded };
 }
 async function rosterUpload(file) {
   $('#loading').hidden = false;
@@ -666,7 +681,7 @@ async function rosterUpload(file) {
   try {
     await loadXLSX();
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    sheets = wb.SheetNames.map(n => ({ name: n, people: parseRosterGrid(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' })) }))
+    sheets = wb.SheetNames.map(n => applyRosterRule(n, parseRosterGrid(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }))))
       .filter(x => x.people.length);
   } catch (e) { $('#loading').hidden = true; return toast(e.message || '檔案無法讀取', true); }
   $('#loading').hidden = true;
@@ -687,7 +702,11 @@ async function rosterPreview(fname, sheets, sheetName) {
   const row = (main, sub, extra = '') => `<div class="user-row"><div><div class="n">${main}</div><div class="s">${sub}</div></div>${extra}</div>`;
   $('#sheet-b').innerHTML = `
     <p style="margin:0" class="muted">檔案：${esc(fname)}${sel ? '' : `　工作表「${esc(sheetName)}」`}</p>${sel}
-    <p style="margin:6px 0 0">名冊共 <b>${res.total}</b> 人，與系統比對後有 <b>${res.changes}</b> 項變更。</p>
+    ${sh.excluded && sh.excluded.length ? (() => {
+      const cnt = {}; sh.excluded.forEach(p => { const k = p.section || '其他'; cnt[k] = (cnt[k] || 0) + 1; });
+      return `<p class="faint" style="font-size:12px;margin:6px 0 0">只計入：${Object.values(ROSTER_RULE.sections).join('、')}、${ROSTER_RULE.titles.join('、')}。<br>已排除 ${sh.excluded.length} 人（${Object.entries(cnt).map(([k, v]) => esc(k) + ' ' + v).join('、')}）</p>`;
+    })() : ''}
+    <p style="margin:6px 0 0">計入 <b>${res.total}</b> 人，與系統比對後有 <b>${res.changes}</b> 項變更。</p>
     ${res.changes ? '' : '<div class="empty">名冊與系統一致，不需要更新</div>'}
     ${d.disabled.length >= 5 ? `<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--bad-soft);color:var(--bad);font-size:14px;font-weight:600">⚠ 將停用 ${d.disabled.length} 個帳號，請確認上傳的是完整名冊、工作表也選對了。</div>` : ''}
     ${block('新增人員', 'done', d.added, x => row(esc(x.name), esc(x.section || '（未標課別）') + '　預設密碼為姓名代號'))}
