@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E3B66">
+<meta name="robots" content="noindex, nofollow">
+<title>報告取號系統</title>
+<style>
+:root{
+  --bg:#F2F4F7; --card:#FFFFFF; --ink:#16202B; --ink2:#5B6776; --ink3:#8C96A3; --line:#E2E6EB;
+  --pri:#0E3B66; --pri2:#1663A8; --pri-soft:#E7F0FA; --acc:#E8A317;
+  --ok:#1E8A4C; --ok-soft:#E4F4EA; --warn:#B26A00; --warn-soft:#FFF3DC; --bad:#C0352B; --bad-soft:#FCE9E7;
+  --r:14px; --shadow:0 1px 2px rgba(16,32,48,.06),0 4px 16px rgba(16,32,48,.06);
+  --mono:"SF Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+
+/* ---------- 共用元件 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:none;min-height:48px;padding:0 20px;border-radius:12px;
+  border:1px solid transparent;background:var(--pri);color:#fff;font-weight:600;font-size:16px}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.btn.ghost{background:#fff;color:var(--pri);border-color:var(--line)}
+.btn.danger{background:#fff;color:var(--bad);border-color:#F1C9C4}
+.btn.block{width:100%}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.field{margin-bottom:16px}
+.field>label,.field>.lbl{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:600;color:var(--ink2);margin-bottom:6px}
+.field .hint{font-weight:400;color:var(--ink3);font-size:12px}
+.req{color:var(--bad)}
+.input{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;outline:none}
+.input:focus{border-color:var(--pri2);box-shadow:0 0 0 3px var(--pri-soft)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.row2>*{min-width:0}
+input[type=date].input{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;display:block}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.chips.compact .chip{min-height:36px;font-size:14px;padding:0 12px}
+.chip.mini{min-height:30px;padding:0 10px;font-size:13px}
+.chip .x{opacity:.8;font-size:13px}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;background:var(--pri-soft);color:var(--pri2)}
+.badge{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.badge.blank{background:#EEF0F3;color:var(--ink2)}
+.badge.doing{background:var(--warn-soft);color:var(--warn)}
+.badge.done{background:var(--ok-soft);color:var(--ok)}
+.badge.over{background:var(--bad);color:#fff}
+.badge.ext{background:#FFE7A0;color:#6E4A00}
+.rec.overdue{background:#FFF4F3;box-shadow:inset 5px 0 0 var(--bad),var(--shadow)}
+.rec.extended{background:#FFFBEB;box-shadow:inset 5px 0 0 var(--acc),var(--shadow)}
+.tbl tr.overdue td{background:#FDECEC}
+.tbl tr.extended td{background:#FFF6D6}
+.tbl tr.overdue td:first-child{box-shadow:inset 4px 0 0 var(--bad)}
+.tbl tr.extended td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.btn.line{background:#06C755;color:#fff}
+.or{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:13px;margin:16px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{padding:12px 14px;border-radius:12px;font-size:14px;margin-bottom:14px}
+.note.line{background:#E6F8EE;color:#0B5E2E;display:flex;align-items:center;gap:10px}
+.note.line .btn{margin-left:auto}
+.note.warn{background:var(--warn-soft);color:var(--warn)}
+.cat-card .stats .bad b{color:var(--bad)}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow)}
+.muted{color:var(--ink2)} .faint{color:var(--ink3)}
+.spinner{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+.btn.ghost .spinner{border-color:var(--pri-soft);border-top-color:var(--pri)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.demo-bar{background:var(--acc);color:#3A2800;font-size:13px;text-align:center;padding:6px 12px;font-weight:600}
+
+/* ---------- 登入 ---------- */
+#view-login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px calc(24px + var(--safe-b));
+  background:linear-gradient(160deg,#0E3B66 0%,#1663A8 55%,#F2F4F7 55.2%)}
+.login-box{width:100%;max-width:400px}
+.brand{color:#fff;margin-bottom:22px}
+.brand .mark{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-weight:800;font-size:20px;margin-bottom:14px;border:1px solid rgba(255,255,255,.25)}
+.brand h1{margin:0;font-size:26px;letter-spacing:.04em}
+.brand p{margin:4px 0 0;opacity:.8;font-size:14px}
+.login-card{padding:24px 20px}
+.err{color:var(--bad);font-size:14px;min-height:21px;margin:-4px 0 10px}
+.pw-wrap{position:relative}
+.pw-wrap .eye{position:absolute;right:6px;top:6px;height:36px;padding:0 10px;border:0;background:none;color:var(--ink3);font-size:13px}
+
+/* ---------- 選擇場內外 ---------- */
+#view-cat{min-height:100vh;min-height:100dvh;padding:0 0 calc(24px + var(--safe-b))}
+.topbar{position:sticky;top:0;z-index:20;background:var(--pri);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));min-height:56px}
+.topbar .t{font-weight:700;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .iconbtn{height:40px;min-width:40px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;font-size:14px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#fff;color:var(--pri);display:grid;place-items:center;font-weight:700;font-size:14px}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 16px}
+.hello{font-size:22px;font-weight:700;margin:6px 0 2px}
+.cat-grid{display:grid;gap:14px;margin-top:18px}
+@media(min-width:700px){.cat-grid{grid-template-columns:1fr 1fr}}
+.cat-card{display:block;width:100%;text-align:left;border:0;padding:22px 20px;position:relative;overflow:hidden}
+.cat-card:active{transform:scale(.99)}
+.cat-card .big{font-size:30px;font-weight:800;letter-spacing:.08em}
+.cat-card .sub{color:var(--ink2);font-size:14px;margin-top:2px}
+.cat-card .stats{display:flex;gap:18px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.cat-card .stats b{display:block;font-size:20px}
+.cat-card .stats span{font-size:12px;color:var(--ink3)}
+.cat-card::after{content:"›";position:absolute;right:20px;top:18px;font-size:32px;color:var(--ink3)}
+.cat-card.in{border-left:6px solid var(--pri2)} .cat-card.out{border-left:6px solid var(--acc)}
+
+/* ---------- 主畫面 ---------- */
+#view-app{min-height:100vh;min-height:100dvh;padding-bottom:calc(76px + var(--safe-b))}
+.tabs-top{display:none}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;padding-bottom:var(--safe-b)}
+.bottom-nav button{border:0;background:none;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--ink3);font-weight:600}
+.bottom-nav button svg{width:24px;height:24px}
+.bottom-nav button.on{color:var(--pri)}
+@media(min-width:860px){
+  #view-app{padding-bottom:24px}
+  .bottom-nav{display:none}
+  .tabs-top{display:flex;gap:4px;background:rgba(255,255,255,.12);padding:4px;border-radius:12px}
+  .tabs-top button{border:0;background:none;color:#fff;opacity:.8;height:36px;padding:0 16px;border-radius:9px;font-weight:600;font-size:14px}
+  .tabs-top button.on{background:#fff;color:var(--pri);opacity:1}
+}
+.cat-pill{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:2px 10px;font-size:13px;margin-left:6px;vertical-align:2px}
+
+/* 取號 */
+.next-box{padding:18px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(120deg,#0E3B66,#1663A8);color:#fff}
+.next-box .l{font-size:13px;opacity:.85}
+.next-box .n{font-size:34px;font-weight:800;line-height:1.15}
+.next-box .r{font-size:12px;opacity:.85;text-align:right;max-width:150px}
+.form-card{padding:20px 16px 6px}
+@media(min-width:860px){.draw-layout{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}.draw-layout .next-box{flex-direction:column;align-items:flex-start;position:sticky;top:76px}.draw-layout .next-box .r{text-align:left;max-width:none}}
+.sticky-submit{position:sticky;bottom:calc(68px + var(--safe-b));z-index:10;padding:12px 0 4px;background:linear-gradient(transparent,var(--bg) 30%)}
+@media(min-width:860px){.sticky-submit{bottom:0}}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.qty button{width:48px;height:46px;border:0;background:#F7F8FA;font-size:22px;color:var(--pri)}
+.qty input{width:56px;height:46px;border:0;text-align:center;font-size:18px;font-weight:700;outline:none}
+.people-sel{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.suggest{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:148px;overflow:auto}
+.custom-add{display:flex;gap:8px;margin-top:8px}
+.custom-add .input{flex:1;min-width:0;min-height:40px;padding:6px 12px;font-size:15px}
+.quick{display:flex;gap:6px;margin-top:6px}
+
+/* 檢視 */
+.toolbar{display:grid;grid-template-columns:100px 1fr;gap:10px;margin-bottom:10px}
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters .chip{flex:none;min-height:36px;font-size:14px}
+.list-meta{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--ink2);margin:6px 2px 10px}
+.rec{padding:14px 16px;margin-bottom:10px;display:block;width:100%;text-align:left;border:0}
+.rec:active{background:#FAFBFC}
+.rec .h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.rec .no{font-size:19px;font-weight:800;color:var(--pri)}
+
+.rec .item{font-weight:600;font-size:15px;margin-bottom:6px;word-break:break-word}
+.rec .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--ink2)}
+.rec.isblank .item{color:var(--ink3);font-weight:500;font-style:italic}
+.tbl-wrap{overflow:auto;border-radius:var(--r)}
+table.tbl{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+.tbl th{position:sticky;top:0;background:#F7F8FA;text-align:left;font-size:12px;color:var(--ink2);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr{cursor:pointer}
+.tbl tbody tr:hover{background:#F7FAFE}
+.tbl tr.isblank td{color:var(--ink3)}
+.tbl .no{font-weight:700;color:var(--pri)}
+.tbl td.num,.tbl td.no{white-space:nowrap}
+.empty{text-align:center;padding:48px 16px;color:var(--ink3)}
+
+/* 底部抽屜 */
+.sheet-bg{position:fixed;inset:0;background:rgba(10,20,30,.45);z-index:50;opacity:0;transition:opacity .2s}
+.sheet-bg.show{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--bg);border-radius:18px 18px 0 0;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease}
+.sheet.show{transform:none}
+@media(min-width:700px){.sheet{left:50%;right:auto;bottom:auto;top:50%;width:620px;border-radius:18px;transform:translate(-50%,-46%);opacity:0;transition:all .2s;max-height:88vh}.sheet.show{transform:translate(-50%,-50%);opacity:1}}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line);background:#fff;border-radius:18px 18px 0 0}
+.sheet-h .t{flex:1;font-weight:700;font-size:17px}
+.sheet-h .close{width:36px;height:36px;border-radius:50%;border:0;background:#F0F2F5;font-size:18px;color:var(--ink2)}
+.sheet-b{overflow:auto;padding:16px;-webkit-overflow-scrolling:touch}
+.sheet-f{padding:12px 16px calc(12px + var(--safe-b));background:#fff;border-top:1px solid var(--line);display:flex;gap:10px}
+.sheet-f .btn{flex:1}
+.grab{width:40px;height:4px;border-radius:2px;background:#CBD2DA;margin:8px auto 0}
+@media(min-width:700px){.grab{display:none}}
+dl.kv{margin:0;background:#fff;border-radius:var(--r);overflow:hidden}
+dl.kv>div{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:15px}
+dl.kv>div:last-child{border-bottom:0}
+dl.kv dt{color:var(--ink3);font-size:13px;padding-top:2px}
+dl.kv dd{margin:0;word-break:break-word}
+.big-no{font-size:40px;font-weight:800;color:var(--pri);line-height:1.1}
+.result-list{display:grid;gap:10px}
+.result-list .card{padding:16px;display:flex;align-items:center;justify-content:space-between}
+.menu-list{display:grid;gap:10px}
+.menu-list button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 16px;border:0;border-radius:var(--r);background:#fff;box-shadow:var(--shadow);font-size:16px;font-weight:600;text-align:left}
+.menu-list button .d{margin-left:auto;font-size:12px;font-weight:400;color:var(--ink3)}
+.menu-list button.out{color:var(--bad)}
+.user-row{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.user-row:first-child{border-radius:var(--r) var(--r) 0 0}.user-row:last-child{border-bottom:0;border-radius:0 0 var(--r) var(--r)}
+.user-row .n{font-weight:600}.user-row .s{font-size:12px;color:var(--ink3)}
+.user-row .btn{margin-left:auto}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translate(-50%,20px);background:#1E2A36;color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;z-index:80;opacity:0;transition:all .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.bad{background:var(--bad)}
+.loading-full{position:fixed;inset:0;display:grid;place-items:center;background:rgba(242,244,247,.7);z-index:90}
+.loading-full .spinner{width:34px;height:34px;border-color:var(--pri-soft);border-top-color:var(--pri)}
+</style>
+</head>
+<body>
+<div id="demo-bar" class="demo-bar" hidden>示範模式：尚未設定 API_URL，資料只存在此頁面，重新整理即消失</div>
+
+<!-- ============ 登入 ============ -->
+<section id="view-login" hidden>
+  <div class="login-box">
+    <div class="brand">
+      <div class="mark">NDT</div>
+      <h1>報告取號系統</h1>
+      <p>品檢工場　檢測報告編號登錄</p>
+    </div>
+    <form class="card login-card" id="login-form" autocomplete="on">
+      <div id="lg-line" hidden>
+        <button type="button" class="btn line block" id="lg-line-btn">用 LINE 登入</button>
+        <div class="or">或使用姓名＋密碼</div>
+      </div>
+      <div class="note warn" id="lg-bind" hidden></div>
+      <div class="field">
+        <label for="lg-name">帳號 <span class="hint">姓名</span></label>
+        <input class="input" id="lg-name" name="username" autocomplete="username" placeholder="例：王小明" required>
+      </div>
+      <div class="field">
+        <label for="lg-code">密碼 <span class="hint">預設為姓名代號</span></label>
+        <div class="pw-wrap">
+          <input class="input" id="lg-code" name="password" type="password" autocomplete="current-password" placeholder="密碼" required>
+          <button type="button" class="eye" id="lg-eye">顯示</button>
+        </div>
+      </div>
+      <div class="err" id="lg-err"></div>
+      <p class="faint" style="font-size:12px;margin:-4px 0 12px">忘記密碼請洽管理員重設為姓名代號</p>
+      <button class="btn block" id="lg-btn" type="submit">登入</button>
+      <p class="faint" id="demo-hint" style="font-size:13px;margin:14px 0 0" hidden>示範帳號：王小明 / 123456（管理員）、李小華 / 234567</p>
+    </form>
+  </div>
+</section>
+
+<!-- ============ 選擇場內 / 場外 ============ -->
+<section id="view-cat" hidden>
+  <header class="topbar">
+    <div class="t">報告取號系統</div>
+    <button class="iconbtn" data-act="menu" title="帳號"><span class="avatar" data-bind="initial"></span><span data-bind="name"></span></button>
+  </header>
+  <div class="wrap">
+    <div class="hello"><span data-bind="name"></span> 您好</div>
+    <div class="muted" style="font-size:14px">今年度：民國 <b data-bind="year"></b> 年　請選擇報告類別</div>
+    <div class="cat-grid" id="cat-grid"></div>
+    <div id="line-banner" style="margin-top:16px"></div>
+  </div>
+</section>
+
+<!-- ============ 主畫面 ============ -->
+<section id="view-app" hidden>
+  <header class="topbar">
+    <button class="iconbtn" data-act="to-cat" title="切換場內/場外">‹ 切換</button>
+    <div class="t"><span id="app-title">報告取號</span><span class="cat-pill" id="app-cat"></span></div>
+    <nav class="tabs-top">
+      <button data-tab="draw">取號</button>
+      <button data-tab="list">檢視 / 資料維護</button>
+    </nav>
+    <button class="iconbtn" data-act="menu" title="帳號"><span class="avatar" data-bind="initial"></span></button>
+  </header>
+
+  <!-- 取號 -->
+  <div class="wrap" id="tab-draw" hidden>
+    <div class="draw-layout">
+      <div class="card next-box">
+        <div>
+          <div class="l">下一個報告編號（預覽）</div>
+          <div class="n num" id="next-no">—</div>
+        </div>
+        <div class="r">實際編號以按下「取號」那一刻為準，每年 1/1 自動從 001 起跳</div>
+      </div>
+      <div>
+        <form class="card form-card" id="draw-form"></form>
+        <div class="sticky-submit">
+          <button class="btn block" id="draw-btn" type="button">取號</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 檢視 / 維護 -->
+  <div class="wrap" id="tab-list" hidden>
+    <div class="toolbar">
+      <select class="input" id="f-year" aria-label="年份"></select>
+      <input class="input" id="f-q" type="search" placeholder="搜尋 編號／工號／項目／人員／方法" aria-label="搜尋">
+    </div>
+    <div class="filters" id="f-chips">
+      <button class="chip on" data-f="all">全部</button>
+      <button class="chip" data-f="mine">我的</button>
+      <button class="chip" data-f="doing">未完工</button>
+      <button class="chip" data-f="overdue">逾期</button>
+      <button class="chip" data-f="blank">空號</button>
+    </div>
+    <div class="list-meta">
+      <span id="list-count"></span>
+      <span style="display:flex;gap:8px">
+        <button class="btn ghost sm" id="btn-refresh">重新整理</button>
+        <button class="btn ghost sm" id="btn-csv">匯出 CSV</button>
+      </span>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button data-tab="draw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>取號</button>
+    <button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>檢視 / 維護</button>
+  </nav>
+</section>
+
+<!-- ============ 抽屜 / 提示 ============ -->
+<div class="sheet-bg" id="sheet-bg" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-h"><div class="t" id="sheet-t"></div><button class="close" id="sheet-x" aria-label="關閉">✕</button></div>
+  <div class="sheet-b" id="sheet-b"></div>
+  <div class="sheet-f" id="sheet-f"></div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="loading-full" id="loading" hidden><div class="spinner"></div></div>
+
+<script>
+/* ==========================================================
+ *  設定：部署 Google Apps Script 後，把 /exec 網址貼在這裡
+ *  留空 = 示範模式（不連線，資料在瀏覽器記憶體）
+ * ========================================================== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbz5DEfdGfi5RQ9tr2zKoXc6PiPU5ILizkPsBmDcZHIzzL035mauCP0wzC0oKfHLdrNS2A/exec';
+
+/* ---------------- 小工具 ---------------- */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const split = s => String(s || '').split('、').map(x => x.trim()).filter(Boolean);
+const isoToRoc = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${+y - 1911}/${m}/${d}`; };
+const rocToIso = roc => { const m = /^(\d{2,3})\/(\d{2})\/(\d{2})$/.exec(roc || ''); return m ? `${+m[1] + 1911}-${m[2]}-${m[3]}` : ''; };
+const todayIso = () => { const d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+function toast(msg, bad) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', bad ? 3500 : 2200);
+}
+function busy(btn, on, label) {
+  if (!btn) return;
+  if (on) { btn._txt = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>${label || ''}`; }
+  else { btn.disabled = false; if (btn._txt) btn.innerHTML = btn._txt; }
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('已複製 ' + text); }
+  catch (e) { toast('無法自動複製，請長按選取'); }
+}
+function status(r) {
+  if (!r.wo && !r.item && !r.methods && !r.procs && !r.start && !r.end && !r.people) return ['blank', '空號'];
+  if (r.end) return ['done', '已完工'];
+  return ['doing', '未完工'];
+}
+/* 逾期 → 紅；已展延且未完工 → 黃 */
+const hl = r => r.overdue ? 'overdue' : (status(r)[0] === 'doing' && +r.ext > 0 ? 'extended' : '');
+const flags = r => (r.overdue ? `<span class="badge over">逾期 ${r.overdueDays} 天</span>` : '') + (+r.ext > 0 && status(r)[0] === 'doing' ? `<span class="badge ext">展延×${r.ext}</span>` : '');
+
+/* ---------------- 狀態 ---------------- */
+const S = {
+  token: null, user: null, boot: null, cat: null, tab: 'draw',
+  records: [], years: [], year: null, q: '', filter: 'all', nextPreview: '',
+};
+
+/* ---------------- API ---------------- */
+async function api(action, payload = {}) {
+  const body = Object.assign({ action, token: S.token }, payload);
+  let j;
+  if (!API_URL) j = await Mock.call(body);
+  else {
+    let res;
+    try {
+      res = await fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    } catch (e) { throw new Error('連線失敗，請確認網路'); }
+    try { j = await res.json(); } catch (e) { throw new Error('伺服器回應異常（HTTP ' + res.status + '）'); }
+  }
+  if (!j.ok) {
+    if (j.auth) { logout(j.error || '請重新登入'); }
+    throw new Error(j.error || '發生錯誤');
+  }
+  return j;
+}
+
+/* ---------------- 路由 ---------------- */
+function show(view) {
+  ['login', 'cat', 'app'].forEach(v => $('#view-' + v).hidden = v !== view);
+  window.scrollTo(0, 0);
+}
+function go(hash) { if (location.hash !== hash) location.hash = hash; else route(); }
+function route() {
+  if (sheetOpen) closeSheet(true);
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!S.token) return show('login');
+  const m = /^app\/(.+?)\/(draw|list)$/.exec(h);
+  if (m && S.boot.categories.includes(m[1])) {
+    const changed = S.cat !== m[1];
+    S.cat = m[1]; S.tab = m[2];
+    renderApp(changed);
+    return show('app');
+  }
+  renderCat();
+  show('cat');
+}
+window.addEventListener('hashchange', route);
+
+/* ---------------- 登入 ---------------- */
+$('#lg-eye').onclick = () => { const i = $('#lg-code'); const s = i.type === 'password'; i.type = s ? 'text' : 'password'; $('#lg-eye').textContent = s ? '隱藏' : '顯示'; };
+$('#login-form').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#lg-btn'); $('#lg-err').textContent = '';
+  busy(btn, true, '登入中…');
+  try {
+    const j = await api('login', { name: $('#lg-name').value, code: $('#lg-code').value, lineTicket: S.lineTicket || undefined });
+    $('#lg-code').value = '';
+    if (j.lineBound) { S.lineTicket = null; $('#lg-bind').hidden = true; setTimeout(() => toast('已綁定 LINE，之後可直接用 LINE 登入'), 400); }
+    completeLogin(j, j.lineBound ? j.lineBound.friend : undefined);
+  } catch (err) { $('#lg-err').textContent = err.message; }
+  finally { busy(btn, false); }
+};
+function completeLogin(j, friend) {
+  S.token = j.token; S.user = j.user; S.boot = j;
+  store.set('rn_last', j.user.name);
+  store.set('rn_session', { token: j.token, name: j.user.name, exp: Date.now() + 11.5 * 3600e3 });
+  bindUser();
+  go('#cat');
+  setTimeout(async () => {
+    if (await runPending()) return;
+    if (friend === false) return promptFriend();
+    if (j.user.defaultPw) promptDefaultPw();
+  }, 300);
+}
+function logout(expired) {
+  store.del('rn_session');
+  S.token = S.user = S.boot = S.cat = null; S.records = [];
+  if (typeof expired === 'string') setTimeout(() => toast(expired, true), 50);
+  go('#login');
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'menu') showMenu();
+  if (a.dataset.act === 'to-cat') go('#cat');
+});
+/* ---------------- 帳號選單 / 密碼 ---------------- */
+function saveSession(j) {
+  S.token = j.token; S.user = j.user;
+  store.set('rn_session', { token: j.token, name: j.user.name, exp: Date.now() + 11.5 * 3600e3 });
+}
+function showMenu() {
+  openSheet(`${S.user.name}${S.user.section ? '　' + S.user.section : ''}`, `
+    <div class="menu-list">
+      <button data-m="pw">🔑 修改密碼<span class="d">${S.user.defaultPw ? '目前為預設密碼' : '已設定自訂密碼'}</span></button>
+      ${lineOn() ? (S.user.line ? '<button data-m="unline">💬 LINE 通知<span class="d">已綁定・點此解除</span></button>' : '<button data-m="line">💬 綁定 LINE<span class="d">逾期時收到提醒</span></button>') : ''}
+      ${S.user.admin ? '<button data-m="users">👥 帳號管理<span class="d">重設密碼・名冊更新</span></button>' : ''}
+      <button data-m="logout" class="out">登出</button>
+    </div>`);
+  $('#sheet-b').onclick = e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    if (b.dataset.m === 'pw') showChangePw();
+    if (b.dataset.m === 'users') showUsers();
+    if (b.dataset.m === 'line') startLine('bind');
+    if (b.dataset.m === 'unline' && confirm('解除 LINE 綁定後就收不到逾期提醒，確定解除？')) {
+      api('lineUnbind').then(j => { S.user = j.user; toast('已解除 LINE 綁定'); closeSheet(); renderLineBanner(); }).catch(e => toast(e.message, true));
+    }
+    if (b.dataset.m === 'logout' && confirm('確定登出？')) logout();
+  };
+}
+function promptDefaultPw() {
+  openSheet('建議修改密碼', `<p style="margin:0 0 8px">您目前使用<b>預設密碼（姓名代號）</b>登入。</p>
+    <p class="muted" style="margin:0;font-size:14px">姓名代號同事之間大多知道，建議改成只有自己知道的密碼。忘記時可請管理員重設回姓名代號。</p>`,
+    [{ label: '稍後', ghost: true, fn: () => closeSheet() }, { label: '立即修改', fn: () => showChangePw() }]);
+}
+function showChangePw() {
+  openSheet('修改密碼', `
+    <form id="pw-form" autocomplete="on">
+      <input type="text" name="username" autocomplete="username" value="${esc(S.user.name)}" hidden>
+      <div class="field"><label>目前密碼 ${S.user.defaultPw ? '<span class="hint">目前為姓名代號</span>' : ''}</label>
+        <input class="input" type="password" name="oldPw" autocomplete="current-password" required></div>
+      <div class="field"><label>新密碼 <span class="hint">6～30 字元，不可與姓名代號相同</span></label>
+        <input class="input" type="password" name="newPw" autocomplete="new-password" minlength="6" maxlength="30" required></div>
+      <div class="field"><label>再輸入一次新密碼</label>
+        <input class="input" type="password" name="newPw2" autocomplete="new-password" required></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink2)"><input type="checkbox" id="pw-show"> 顯示密碼</label>
+      <div class="err" id="pw-err" style="margin-top:12px"></div>
+    </form>`,
+    [{ label: '取消', ghost: true, fn: () => closeSheet() },
+     { label: '確認修改', fn: async btn => {
+       const f = $('#pw-form').elements, err = $('#pw-err');
+       err.textContent = '';
+       if (!f.oldPw.value) return err.textContent = '請輸入目前密碼';
+       if (f.newPw.value.length < 6 || f.newPw.value.length > 30) return err.textContent = '新密碼長度需為 6～30 個字元';
+       if (f.newPw.value !== f.newPw2.value) return err.textContent = '兩次輸入的新密碼不一致';
+       busy(btn, true, '處理中…');
+       try {
+         const j = await api('changePassword', { oldPw: f.oldPw.value, newPw: f.newPw.value });
+         saveSession(j); closeSheet(); toast('密碼已修改，下次請用新密碼登入');
+       } catch (e) { err.textContent = e.message; busy(btn, false); }
+     } }]);
+  $('#pw-show').onchange = e => $$('#pw-form input[type=password],#pw-form input[data-pw]').forEach(i => { i.type = e.target.checked ? 'text' : 'password'; i.dataset.pw = 1; });
+  $('#pw-form').onsubmit = e => e.preventDefault();
+}
+async function showUsers() {
+  openSheet('帳號管理', '<div class="empty">載入中…</div>', [{ label: '關閉', ghost: true, fn: () => closeSheet() }]);
+  let users;
+  try { users = (await api('users')).users; } catch (e) { $('#sheet-b').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const draw = q => {
+    const list = users.filter(u => !q || u.name.includes(q) || (u.section || '').includes(q)).sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
+    $('#u-list').innerHTML = list.map(u => `<div class="user-row">
+      <div><div class="n">${esc(u.name)}${u.admin ? ' <span class="tag">管理員</span>' : ''}${u.active ? '' : ' <span class="badge blank">停用</span>'}</div>
+        <div class="s">${esc(u.section || '')}　${u.custom ? '已自訂密碼' : '預設密碼（姓名代號）'}${lineOn() ? (u.line ? '　LINE ✓' : '　LINE 未綁定') : ''}</div></div>
+      ${u.custom ? `<button class="btn danger sm" data-reset="${esc(u.name)}">重設</button>` : ''}
+    </div>`).join('') || '<div class="empty">查無人員</div>';
+  };
+  const nAct = users.filter(u => u.active).length;
+  $('#sheet-b').innerHTML = `<button class="btn ghost block" id="u-upload" style="margin-bottom:6px">📤 上傳名冊更新人員</button>
+    <p class="faint" style="font-size:12px;margin:0 0 14px">支援品工員工名冊 Excel（.xlsx）。會先顯示差異，確認後才更新。啟用中 ${nAct} 人／共 ${users.length} 人</p>
+    <input type="file" id="u-file" accept=".xlsx,.xls,.csv" hidden>
+    <input class="input" id="u-q" type="search" placeholder="搜尋姓名或課別" style="margin-bottom:10px">
+    <p class="faint" style="font-size:12px;margin:0 0 10px">按「重設」會把該人員密碼恢復為姓名代號，並讓他在其他裝置上的登入失效。</p>
+    <div id="u-list"></div>`;
+  draw('');
+  $('#u-q').oninput = e => draw(e.target.value.trim());
+  $('#u-upload').onclick = () => $('#u-file').click();
+  $('#u-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rosterUpload(f); };
+  $('#sheet-b').onclick = async e => {
+    const b = e.target.closest('[data-reset]'); if (!b) return;
+    const name = b.dataset.reset;
+    if (!confirm(`確定把「${name}」的密碼重設為姓名代號？`)) return;
+    busy(b, true);
+    try {
+      await api('resetPassword', { target: name });
+      users.find(u => u.name === name).custom = false;
+      if (name === S.user.name) { toast('你的密碼已重設，請重新登入'); return logout(); }
+      draw($('#u-q').value.trim()); toast(`${name} 的密碼已重設為姓名代號`);
+    } catch (err) { toast(err.message, true); busy(b, false); }
+  };
+}
+
+/* ---------------- LINE ---------------- */
+const lineOn = () => !!(S.cfg && S.cfg.line && S.cfg.line.enabled);
+const lineRedirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+function startLine(mode) {
+  const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { sessionStorage.setItem('rn_line', JSON.stringify({ st, mode })); } catch (e) {}
+  const q = new URLSearchParams({ response_type: 'code', client_id: S.cfg.line.channelId, redirect_uri: lineRedirectUri(), state: st, scope: 'openid profile', bot_prompt: 'aggressive' });
+  location.href = 'https://access.line.me/oauth2/v2.1/authorize?' + q.toString();
+}
+async function handleLineCallback(code, state) {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem('rn_line')); sessionStorage.removeItem('rn_line'); } catch (e) {}
+  if (saved && saved.st !== state) return toast('LINE 驗證失敗，請再試一次', true);
+  const mode = saved ? saved.mode : 'login';
+  $('#loading').hidden = false;
+  try {
+    if (mode === 'bind' && S.token) {
+      const j = await api('lineBind', { code, redirectUri: lineRedirectUri() });
+      S.user = j.user; toast('已綁定 LINE，逾期時會收到提醒');
+      if (j.friend === false) setTimeout(promptFriend, 400);
+      return;
+    }
+    const j = await api('lineLogin', { code, redirectUri: lineRedirectUri() });
+    if (j.needBind) {
+      S.lineTicket = j.ticket;
+      const b = $('#lg-bind'); b.hidden = false;
+      b.innerHTML = `LINE「${esc(j.lineName || '')}」還沒綁定帳號。<br>請輸入姓名與密碼登入一次，完成綁定後就能直接用 LINE 登入。`;
+      return;
+    }
+    completeLogin(j, j.friend);
+  } catch (e) { toast(e.message, true); }
+  finally { $('#loading').hidden = true; }
+}
+function promptFriend() {
+  const id = S.cfg && S.cfg.line && S.cfg.line.oaId;
+  openSheet('加入 LINE 好友', `<p style="margin:0 0 8px">您還沒有把<b>報告取號系統官方帳號</b>加為好友，所以收不到逾期提醒。</p>
+    <p class="muted" style="margin:0;font-size:14px">加好友後，報告逾期未完工時會收到 LINE 通知，可以直接在通知裡按「展延 3 週」。</p>`,
+    id ? [{ label: '稍後', ghost: true, fn: () => closeSheet() }, { label: '加入好友', fn: () => { location.href = 'https://line.me/R/ti/p/' + encodeURIComponent(id); } }]
+       : [{ label: '知道了', fn: () => closeSheet() }]);
+}
+function renderLineBanner() {
+  const el = $('#line-banner'); if (!el) return;
+  el.innerHTML = lineOn() && S.user && !S.user.line
+    ? `<div class="note line"><span>💬 綁定 LINE，報告逾期時會收到提醒</span><button class="btn line sm" id="lb-btn">綁定</button></div>` : '';
+  const b = $('#lb-btn'); if (b) b.onclick = () => startLine('bind');
+}
+/* 從 LINE 通知點進來：?cat=場內&no=115164&act=extend|edit */
+async function runPending() {
+  let p = null;
+  try { p = JSON.parse(sessionStorage.getItem('rn_pending')); } catch (e) {}
+  if (!p || !S.token || !S.boot.categories.includes(p.cat)) return false;
+  try { sessionStorage.removeItem('rn_pending'); } catch (e) {}
+  go(`#app/${p.cat}/list`);
+  await new Promise(r => setTimeout(r, 60));
+  await loadList();
+  const r = S.records.find(x => x.no === p.no);
+  if (!r) { toast('找不到報告 ' + p.no, true); return true; }
+  S.year = r.year; S.filter = 'all'; renderList();
+  showDetail(r.no);
+  if (p.act === 'extend' && r.tracked && status(r)[0] === 'doing' && canEdit(r)) setTimeout(() => doExtend(r), 250);
+  if (p.act === 'edit' && canEdit(r)) setTimeout(() => showEdit(r), 250);
+  return true;
+}
+
+/* ---------------- 名冊上傳 ---------------- */
+let xlsxReady = null;
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  if (xlsxReady) return xlsxReady;
+  const urls = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];
+  xlsxReady = urls.reduce((p, u) => p.catch(() => new Promise((ok, bad) => {
+    const sc = document.createElement('script'); sc.src = u; sc.onload = ok; sc.onerror = () => { sc.remove(); bad(); };
+    document.head.appendChild(sc);
+  })), Promise.reject()).catch(() => { xlsxReady = null; throw new Error('無法載入 Excel 讀取元件，請檢查網路'); });
+  return xlsxReady;
+}
+/* 從工作表的二維陣列找出人員。兩種格式：
+ *  1. 表格式：某一列有「姓名」「姓名代號」「課別」欄位標題
+ *  2. 名冊式：課別標題（如「NDT試驗課1404」）下面排著 姓名 | 姓名代號，可左右並排多區 */
+function parseRosterGrid(g) {
+  const norm = v => String(v ?? '').replace(/[\s　]+/g, '');
+  const cell = (r, c) => norm((g[r] || [])[c]);
+  const isName = v => /^[㐀-鿿]{2,5}$/.test(v);
+  const codeOf = v => { const t = norm(v).replace(/\.0$/, ''); return /^\d{6}$/.test(t) ? t : ''; };
+  for (let r = 0; r < Math.min(g.length, 15); r++) {
+    const h = (g[r] || []).map(norm);
+    const ni = h.indexOf('姓名'), ci = h.indexOf('姓名代號'), si = h.findIndex(x => x === '課別' || x === '單位');
+    if (ni >= 0 && ci >= 0 && si >= 0 && h.filter(x => x === '姓名').length === 1) {
+      const out = [];
+      for (let k = r + 1; k < g.length; k++) {
+        const name = cell(k, ni), code = codeOf((g[k] || [])[ci]);
+        if (isName(name) && code) out.push({ name, code, section: cell(k, si).replace(/\d{4}$/, '') });
+      }
+      return out;
+    }
+  }
+  const heads = [];
+  g.forEach((row, r) => (row || []).forEach((v, c) => {
+    const m = /^(.*[一-鿿].*?)(\d{4})$/.exec(norm(v));
+    if (m && !codeOf(v)) heads.push({ r, c, section: m[1] });
+  }));
+  const out = [];
+  g.forEach((row, r) => (row || []).forEach((v, c) => {
+    const code = codeOf(v); if (!code) return;
+    let nc = -1;
+    for (let k = c - 1; k >= Math.max(0, c - 2); k--) if (isName(cell(r, k))) { nc = k; break; }
+    if (nc < 0) return;
+    const h = heads.filter(x => x.r < r && (x.c === nc || x.c === nc - 1)).sort((a, b) => b.r - a.r)[0];
+    out.push({ name: cell(r, nc), code, section: h ? h.section : '' });
+  }));
+  return out;
+}
+async function rosterUpload(file) {
+  $('#loading').hidden = false;
+  let sheets;
+  try {
+    await loadXLSX();
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    sheets = wb.SheetNames.map(n => ({ name: n, people: parseRosterGrid(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' })) }))
+      .filter(x => x.people.length);
+  } catch (e) { $('#loading').hidden = true; return toast(e.message || '檔案無法讀取', true); }
+  $('#loading').hidden = true;
+  if (!sheets.length) return toast('檔案中找不到「姓名＋6 碼姓名代號」的資料', true);
+  const pick = sheets.find(x => /名冊/.test(x.name)) || sheets.slice().sort((a, b) => b.people.length - a.people.length)[0];
+  rosterPreview(file.name, sheets, pick.name);
+}
+async function rosterPreview(fname, sheets, sheetName) {
+  const sh = sheets.find(x => x.name === sheetName);
+  openSheet('名冊更新預覽', '<div class="empty">比對中…</div>', [{ label: '取消', ghost: true, fn: () => showUsers() }]);
+  let res;
+  try { res = await api('syncPeople', { people: sh.people, apply: false }); }
+  catch (e) { $('#sheet-b').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const d = res.diff;
+  const sel = sheets.length > 1 ? `<select class="input" id="r-sheet" style="margin:8px 0 4px">${sheets.map(x => `<option value="${esc(x.name)}" ${x.name === sheetName ? 'selected' : ''}>工作表「${esc(x.name)}」（${x.people.length} 人）</option>`).join('')}</select>` : '';
+  const block = (title, cls, arr, fmt, note) => arr.length ? `<h4 style="margin:18px 2px 8px;font-size:15px">${title} <span class="badge ${cls}">${arr.length}</span></h4>
+    ${note ? `<p class="faint" style="font-size:12px;margin:-4px 2px 8px">${note}</p>` : ''}<div>${arr.map(fmt).join('')}</div>` : '';
+  const row = (main, sub, extra = '') => `<div class="user-row"><div><div class="n">${main}</div><div class="s">${sub}</div></div>${extra}</div>`;
+  $('#sheet-b').innerHTML = `
+    <p style="margin:0" class="muted">檔案：${esc(fname)}${sel ? '' : `　工作表「${esc(sheetName)}」`}</p>${sel}
+    <p style="margin:6px 0 0">名冊共 <b>${res.total}</b> 人，與系統比對後有 <b>${res.changes}</b> 項變更。</p>
+    ${res.changes ? '' : '<div class="empty">名冊與系統一致，不需要更新</div>'}
+    ${d.disabled.length >= 5 ? `<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--bad-soft);color:var(--bad);font-size:14px;font-weight:600">⚠ 將停用 ${d.disabled.length} 個帳號，請確認上傳的是完整名冊、工作表也選對了。</div>` : ''}
+    ${block('新增人員', 'done', d.added, x => row(esc(x.name), esc(x.section || '（未標課別）') + '　預設密碼為姓名代號'))}
+    ${block('停用（名冊中已無此人）', 'blank', d.disabled, x => row(esc(x.name) + (x.admin ? ' <span class="tag">管理員</span>' : ''), esc(x.section),
+        `<label style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" data-dis="${esc(x.name)}" checked>停用</label>`),
+        '停用後無法登入，但歷史報告上的姓名保留。取消勾選即保留帳號（例如名冊外的支援人員）。')}
+    ${block('重新啟用', 'doing', d.reactivated, x => row(esc(x.name), esc(x.section)))}
+    ${block('課別變更', 'doing', d.section, x => row(esc(x.name), `${esc(x.from || '—')} → ${esc(x.to)}`))}
+    ${block('姓名代號變更', 'doing', d.code, x => row(esc(x.name), x.custom ? '已自訂密碼，密碼不變' : '預設密碼會改為新的姓名代號'))}
+    ${d.skipped.length ? `<p class="faint" style="font-size:12px;margin:14px 2px 0">略過：${d.skipped.map(x => esc(x.name) + '（' + esc(x.reason) + '）').join('、')}</p>` : ''}`;
+  if ($('#r-sheet')) $('#r-sheet').onchange = e => rosterPreview(fname, sheets, e.target.value);
+  const btns = [{ label: '取消', ghost: true, fn: () => showUsers() }];
+  if (res.changes) btns.push({ label: '確認更新', fn: async btn => {
+    const keep = $$('[data-dis]').filter(c => !c.checked).map(c => c.dataset.dis);
+    const nDis = d.disabled.length - keep.length;
+    if (nDis >= 5 && !confirm(`這次會停用 ${nDis} 個帳號，確定要更新嗎？`)) return;
+    busy(btn, true, '更新中…');
+    try {
+      const r = await api('syncPeople', { people: sh.people, apply: true, keep });
+      const x = r.diff;
+      toast(`已更新：新增 ${x.added.length}、停用 ${x.disabled.length}、啟用 ${x.reactivated.length}、課別 ${x.section.length}`);
+      try { const b = await api('bootstrap'); S.boot = Object.assign(S.boot, b); S.user = b.user; } catch (e) {}
+      showUsers();
+    } catch (e) { toast(e.message, true); busy(btn, false); }
+  } });
+  const f = $('#sheet-f'); f.innerHTML = ''; f.hidden = false;
+  btns.forEach(b => { const el = document.createElement('button'); el.className = 'btn' + (b.ghost ? ' ghost' : ''); el.textContent = b.label; el.onclick = () => b.fn(el); f.appendChild(el); });
+}
+
+function bindUser() {
+  $$('[data-bind="name"]').forEach(e => e.textContent = S.user.name);
+  $$('[data-bind="initial"]').forEach(e => e.textContent = S.user.name.slice(-1));
+  $$('[data-bind="year"]').forEach(e => e.textContent = S.boot.year);
+}
+
+/* ---------------- 選擇場內外 ---------------- */
+async function renderCat() {
+  const grid = $('#cat-grid');
+  const draw = () => {
+    grid.innerHTML = S.boot.categories.map((c, i) => {
+      const s = S.boot.summary[c] || {};
+      return `<button class="card cat-card ${i ? 'out' : 'in'}" data-cat="${esc(c)}">
+        <div class="big">${esc(c)}</div>
+        <div class="sub">${i ? '場外大修檢測報告' : '場內工號檢測報告'}　取號／檢視／資料維護</div>
+        <div class="stats">
+          <div><b class="num">${s.count ?? '—'}</b><span>${S.boot.year} 年已取號</span></div>
+          <div><b class="num">${s.blank ?? '—'}</b><span>空號</span></div>
+          ${s.overdue ? `<div class="bad"><b class="num">${s.overdue}</b><span>逾期</span></div>` : ''}
+          <div><b class="num">${esc(s.next || '—')}</b><span>下一號</span></div>
+        </div></button>`;
+    }).join('');
+  };
+  draw();
+  grid.onclick = e => { const b = e.target.closest('[data-cat]'); if (b) go(`#app/${b.dataset.cat}/draw`); };
+  renderLineBanner();
+  // 背景更新統計
+  try { const j = await api('bootstrap'); S.boot = Object.assign(S.boot, j); S.user = j.user; draw(); } catch (e) {}
+}
+
+/* ---------------- 主畫面 ---------------- */
+$$('[data-tab]').forEach(b => b.onclick = () => go(`#app/${S.cat}/${b.dataset.tab}`));
+function renderApp(catChanged) {
+  $('#app-cat').textContent = S.cat;
+  $('#app-title').textContent = S.tab === 'draw' ? '報告取號' : '檢視 / 維護';
+  $$('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $('#tab-draw').hidden = S.tab !== 'draw';
+  $('#tab-list').hidden = S.tab !== 'list';
+  if (catChanged) { S.records = []; S.year = String(S.boot.year); S.q = ''; S.filter = 'all'; $('#f-q').value = ''; drawForm = null; }
+  if (S.tab === 'draw') {
+    if (!drawForm) drawForm = buildForm($('#draw-form'), { people: S.user.name }, { qty: true });
+    $('#next-no').textContent = (S.boot.summary[S.cat] || {}).next || '—';
+    loadList(true);
+  } else {
+    renderList();
+    loadList();
+  }
+}
+
+/* ---------------- 表單（取號 / 編輯共用） ---------------- */
+let drawForm = null;
+function buildForm(root, init = {}, opt = {}) {
+  const o = S.boot.options;
+  const st = {
+    methods: split(init.methods), procs: split(init.procs), people: split(init.people), qty: 1,
+  };
+  root.innerHTML = `
+    <div class="field">
+      <label>檢測項目 <span class="req">*</span></label>
+      <input class="input" name="inspItem" maxlength="200" placeholder="例：台中#4-1 BFPT 轉子葉片榫頭" value="${esc(init.item)}">
+    </div>
+    <div class="field">
+      <label>工號 <span class="hint">例：HA53314153001；無工號填 M54</span></label>
+      <input class="input num" name="wo" maxlength="40" autocapitalize="characters" autocomplete="off" value="${esc(init.wo)}">
+      <div class="quick"><button type="button" class="chip mini" data-wo="M54">M54</button><button type="button" class="chip mini" data-wo="HA53314">HA53314…</button><button type="button" class="chip mini" data-wo="IE53314">IE53314…</button></div>
+    </div>
+    <div class="field"><div class="lbl">檢測方法 <span class="hint">可複選</span></div><div class="chips" data-k="methods"></div></div>
+    <div class="field"><div class="lbl">檢測程序書 <span class="hint">勾方法會自動帶入常用程序書</span></div><div class="chips compact" data-k="procs"></div>
+      <div class="custom-add"><input class="input" data-custom="procs" placeholder="其他程序書編號"><button type="button" class="btn ghost sm" data-add="procs">加入</button></div></div>
+    <div class="row2">
+      <div class="field"><label>開工日期</label><input class="input" type="date" name="start" value="${rocToIso(init.start)}"></div>
+      <div class="field"><label>完工日期</label><input class="input" type="date" name="end" value="${rocToIso(init.end)}"></div>
+    </div>
+    <div class="field"><div class="lbl">檢測人員 <span class="hint">點選加入，可多位</span></div>
+      <div class="people-sel" data-k="people"></div>
+      <input class="input" data-psearch placeholder="輸入姓名搜尋，或輸入名冊外人員後按 Enter">
+      <div class="suggest" data-suggest></div>
+    </div>
+    ${opt.qty ? `<div class="field"><div class="lbl">取號數量 <span class="hint">同內容連續取多號（最多 ${S.boot.maxQty} 個）</span></div>
+      <div class="qty"><button type="button" data-q="-1">−</button><input name="qty" class="num" inputmode="numeric" value="1"><button type="button" data-q="1">＋</button></div></div>` : ''}
+  `;
+  const chipsOf = (k, all) => {
+    const box = $(`[data-k="${k}"]`, root);
+    const list = [...new Set([...all, ...st[k]])];
+    box.innerHTML = list.map(v => `<button type="button" class="chip ${st[k].includes(v) ? 'on' : ''}" data-v="${esc(v)}">${esc(v)}</button>`).join('');
+  };
+  const renderPeople = () => {
+    $('[data-k="people"]', root).innerHTML = st.people.length
+      ? st.people.map(n => `<button type="button" class="chip on" data-rm="${esc(n)}">${esc(n)} <span class="x">✕</span></button>`).join('')
+      : '<span class="faint" style="font-size:14px">尚未選擇</span>';
+    const q = $('[data-psearch]', root).value.trim();
+    const pool = S.boot.people.filter(p => !st.people.includes(p.name) && (!q || p.name.includes(q) || (p.section || '').includes(q)));
+    $('[data-suggest]', root).innerHTML = pool.slice(0, q ? 30 : 60).map(p => `<button type="button" class="chip mini" data-addp="${esc(p.name)}">${esc(p.name)}</button>`).join('')
+      + (q && !S.boot.people.some(p => p.name === q) && !st.people.includes(q) ? `<button type="button" class="chip mini" data-addp="${esc(q)}">＋ 加入「${esc(q)}」</button>` : '');
+  };
+  const refresh = () => { chipsOf('methods', o.methods); chipsOf('procs', o.procs); renderPeople(); };
+  refresh();
+
+  root.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    const box = t.closest('[data-k]');
+    if (box && t.dataset.v != null) {
+      const k = box.dataset.k, v = t.dataset.v, arr = st[k], i = arr.indexOf(v);
+      if (i >= 0) arr.splice(i, 1);
+      else {
+        arr.push(v);
+        if (k === 'methods') (o.autoProc[v] || []).forEach(p => { if (!st.procs.includes(p)) st.procs.push(p); });
+      }
+      refresh(); return;
+    }
+    if (t.dataset.rm) { st.people = st.people.filter(n => n !== t.dataset.rm); renderPeople(); return; }
+    if (t.dataset.addp) { st.people.push(t.dataset.addp); $('[data-psearch]', root).value = ''; renderPeople(); return; }
+    if (t.dataset.add) {
+      const inp = $(`[data-custom="${t.dataset.add}"]`, root), v = inp.value.trim().toUpperCase();
+      if (v && !st[t.dataset.add].includes(v)) st[t.dataset.add].push(v);
+      inp.value = ''; refresh(); return;
+    }
+    if (t.dataset.wo) { const w = root.elements.wo; w.value = t.dataset.wo; w.focus(); return; }
+    if (t.dataset.q) { const q = root.elements.qty; q.value = Math.min(S.boot.maxQty, Math.max(1, (+q.value || 1) + +t.dataset.q)); }
+  });
+  const ps = $('[data-psearch]', root);
+  ps.addEventListener('input', renderPeople);
+  ps.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    const q = ps.value.trim(); if (!q) return;
+    const exact = S.boot.people.find(p => p.name === q) || S.boot.people.filter(p => p.name.includes(q) && !st.people.includes(p.name))[0];
+    const name = exact ? exact.name : q;
+    if (!st.people.includes(name)) st.people.push(name);
+    ps.value = ''; renderPeople();
+  });
+  $('[data-custom="procs"]', root).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-add="procs"]', root).click(); } });
+  root.onsubmit = e => e.preventDefault();
+
+  return {
+    data() {
+      const f = root.elements;
+      return {
+        item: f.inspItem.value.trim(), wo: f.wo.value.trim().toUpperCase(),
+        methods: st.methods, procs: st.procs, people: st.people,
+        start: isoToRoc(f.start.value), end: isoToRoc(f.end.value),
+      };
+    },
+    qty() { return root.elements.qty ? Math.max(1, Math.min(S.boot.maxQty, +root.elements.qty.value || 1)) : 1; },
+    validate() {
+      const d = this.data();
+      if (!d.item) { root.elements.inspItem.focus(); return '請填寫檢測項目'; }
+      if (d.start && d.end && rocToIso(d.end) < rocToIso(d.start)) return '完工日期不可早於開工日期';
+      return '';
+    },
+    reset() {
+      root.reset(); st.methods = []; st.procs = []; st.people = [S.user.name];
+      root.elements.inspItem.value = ''; root.elements.wo.value = ''; root.elements.start.value = ''; root.elements.end.value = '';
+      if (root.elements.qty) root.elements.qty.value = 1;
+      refresh();
+    },
+  };
+}
+
+/* ---------------- 取號 ---------------- */
+$('#draw-btn').onclick = async () => {
+  const err = drawForm.validate(); if (err) return toast(err, true);
+  const qty = drawForm.qty();
+  if (qty > 1 && !confirm(`確定一次取 ${qty} 個號碼？\n未使用的號碼之後只能留空，不會回收。`)) return;
+  const btn = $('#draw-btn'); busy(btn, true, '取號中…');
+  try {
+    const j = await api('draw', { cat: S.cat, qty, data: drawForm.data() });
+    j.records.forEach(r => S.records.push(r));
+    const last = j.numbers[j.numbers.length - 1];
+    const next = String(+last + 1);
+    S.boot.summary[S.cat] = Object.assign({}, S.boot.summary[S.cat], { next, count: ((S.boot.summary[S.cat] || {}).count || 0) + j.numbers.length });
+    $('#next-no').textContent = next;
+    drawForm.reset();
+    showResult(j.numbers, j.records[0]);
+  } catch (e) { toast(e.message, true); }
+  finally { busy(btn, false); }
+};
+function showResult(nums, rec) {
+  openSheet('取號成功', `
+    <p class="muted" style="margin:0 0 12px">${esc(S.cat)}　${esc(rec.item)}</p>
+    <div class="result-list">${nums.map(n => `
+      <div class="card"><span class="big-no num">${n}</span><button class="btn ghost sm" data-copy="${n}">複製</button></div>`).join('')}
+    </div>
+    <p class="faint" style="font-size:13px;margin:14px 0 0">若有號碼最後沒用到，請到「檢視 / 維護」把它「留空」，編號不會被重複使用。</p>`,
+    [{ label: nums.length > 1 ? '複製全部' : '複製編號', ghost: true, fn: () => copy(nums.join('、')) },
+     { label: '完成', fn: () => closeSheet() }]);
+}
+
+/* ---------------- 清單 ---------------- */
+async function loadList(quiet) {
+  try {
+    const j = await api('list', { cat: S.cat, year: 'all' });
+    S.records = j.records; S.years = j.years; S.nextPreview = j.nextPreview;
+    S.boot.summary[S.cat] = Object.assign({}, S.boot.summary[S.cat], { next: j.nextPreview });
+    if (S.tab === 'draw') $('#next-no').textContent = j.nextPreview;
+    if (!quiet || S.tab === 'list') renderList();
+  } catch (e) { if (!quiet) toast(e.message, true); }
+}
+function filtered() {
+  const q = S.q.toLowerCase();
+  return S.records.filter(r => {
+    if (S.year !== 'all' && r.year !== S.year && S.filter !== 'overdue') return false; // 逾期：跨年度全部列出
+    const [st] = status(r);
+    if (S.filter === 'mine' && !(r.by === S.user.name || split(r.people).includes(S.user.name))) return false;
+    if (S.filter === 'blank' && st !== 'blank') return false;
+    if (S.filter === 'doing' && st !== 'doing') return false;
+    if (S.filter === 'overdue' && !r.overdue) return false;
+    if (q && ![r.no, r.wo, r.item, r.methods, r.procs, r.people, r.by].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => b.no.localeCompare(a.no, 'en', { numeric: true }));
+}
+const wide = matchMedia('(min-width:860px)');
+wide.addEventListener && wide.addEventListener('change', () => S.tab === 'list' && renderList());
+function renderList() {
+  const ys = [...new Set([String(S.boot.year), ...S.years])].sort().reverse();
+  $('#f-year').innerHTML = ys.map(y => `<option value="${y}">${y} 年</option>`).join('') + '<option value="all">全部年度</option>';
+  $('#f-year').value = S.year;
+  $$('#f-chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === S.filter));
+  const rows = filtered();
+  const blanks = rows.filter(r => status(r)[0] === 'blank').length;
+  $('#list-count').textContent = `共 ${rows.length} 筆${blanks ? `（空號 ${blanks}）` : ''}${S.filter === 'overdue' ? '（含所有年度）' : ''}`;
+  const box = $('#list');
+  if (!rows.length) { box.innerHTML = `<div class="empty">${S.records.length ? '沒有符合條件的資料' : '載入中…'}</div>`; return; }
+  const LIMIT = 300, shown = rows.slice(0, LIMIT);
+  const more = rows.length > LIMIT ? `<p class="faint" style="text-align:center;font-size:13px">僅顯示前 ${LIMIT} 筆，請用搜尋縮小範圍</p>` : '';
+  if (wide.matches) {
+    box.innerHTML = `<div class="card tbl-wrap"><table class="tbl"><thead><tr>
+      <th>報告編號</th><th>工號</th><th>年份</th><th>檢測項目</th><th>檢測方法</th><th>檢測程序書</th><th>開工日期</th><th>完工日期</th><th>檢測人員</th><th>狀態</th></tr></thead><tbody>
+      ${shown.map(r => { const [k, l] = status(r); return `<tr data-no="${esc(r.no)}" class="${k === 'blank' ? 'isblank' : ''} ${hl(r)}">
+        <td class="no num">${esc(r.no)}</td><td class="num">${esc(r.wo)}</td><td>${esc(r.year)}</td><td>${k === 'blank' ? '（空號）' : esc(r.item)}</td>
+        <td>${esc(r.methods)}</td><td>${esc(r.procs)}</td><td class="num">${esc(r.start)}</td><td class="num">${esc(r.end)}</td><td>${esc(r.people)}</td>
+        <td style="white-space:nowrap"><span class="badge ${k}">${l}</span> ${flags(r)}</td></tr>`; }).join('')}
+      </tbody></table></div>${more}`;
+  } else {
+    box.innerHTML = shown.map(r => { const [k, l] = status(r); return `
+      <button class="card rec ${k === 'blank' ? 'isblank' : ''} ${hl(r)}" data-no="${esc(r.no)}">
+        <div class="h"><span class="no num">${esc(r.no)}</span>${split(r.methods).map(m => `<span class="tag">${esc(m)}</span>`).join(' ')}<span style="margin-left:auto;display:flex;gap:4px">${flags(r)}<span class="badge ${k}">${l}</span></span></div>
+        <div class="item">${k === 'blank' ? '（空號）' : esc(r.item)}</div>
+        ${k === 'blank' ? `<div class="meta"><span>取號：${esc(r.by)}</span></div>` : `<div class="meta">
+          ${r.wo ? `<span class="num">工號 ${esc(r.wo)}</span>` : ''}
+          ${r.start || r.end ? `<span class="num">${esc(r.start || '?')} → ${esc(r.end || '?')}</span>` : ''}
+          ${r.people ? `<span>${esc(r.people)}</span>` : ''}</div>`}
+      </button>`; }).join('') + more;
+  }
+}
+$('#list').onclick = e => { const el = e.target.closest('[data-no]'); if (el) showDetail(el.dataset.no); };
+$('#f-year').onchange = e => { S.year = e.target.value; renderList(); };
+let qT; $('#f-q').oninput = e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value.trim(); renderList(); }, 150); };
+$('#f-chips').onclick = e => { const c = e.target.closest('[data-f]'); if (c) { S.filter = c.dataset.f; renderList(); } };
+$('#btn-refresh').onclick = async e => { busy(e.currentTarget, true); await loadList(); busy($('#btn-refresh'), false); toast('已更新'); };
+$('#btn-csv').onclick = () => {
+  const rows = filtered();
+  const head = ['報告編號', '年份', '工號', '檢測項目', '檢測方法', '檢測程序書', '開工日期', '完工日期', '檢測人員', '取號人', '取號時間'];
+  const keys = ['no', 'year', 'wo', 'item', 'methods', 'procs', 'start', 'end', 'people', 'by', 'at'];
+  const csv = '﻿' + [head, ...rows.map(r => keys.map(k => r[k]))].map(a => a.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${S.cat}報告編號_${S.year === 'all' ? '全部' : S.year}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+/* ---------------- 明細 / 編輯 / 留空 ---------------- */
+const canEdit = r => S.user.admin || r.by === S.user.name || split(r.people).includes(S.user.name);
+const canClear = r => S.user.admin || r.by === S.user.name;
+function showDetail(no) {
+  const r = S.records.find(x => x.no === no); if (!r) return;
+  const [k, l] = status(r);
+  const kv = (a, b, cls) => `<div><dt>${a}</dt><dd class="${cls || ''}">${b ? esc(b) : '<span class="faint">—</span>'}</dd></div>`;
+  const btns = [];
+  if (k !== 'blank' && canClear(r)) btns.push({ label: '留空', danger: true, fn: () => doClear(r) });
+  if (r.tracked && k === 'doing' && canEdit(r)) btns.push({ label: '展延 3 週', ghost: true, fn: () => doExtend(r) });
+  if (canEdit(r) || (k === 'blank' && canClear(r))) btns.push({ label: k === 'blank' ? '填寫此號' : '編輯', fn: () => showEdit(r) });
+  if (!btns.length) btns.push({ label: '關閉', ghost: true, fn: () => closeSheet() });
+  openSheet(`${S.cat}報告`, `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <span class="big-no num">${esc(r.no)}</span><span class="badge ${k}">${l}</span>${flags(r)}
+      <button class="btn ghost sm" style="margin-left:auto" data-copy="${esc(r.no)}">複製</button>
+    </div>
+    <dl class="kv">
+      ${kv('報告編號', r.no, 'num')}${kv('工號', r.wo, 'num')}${kv('年份', r.year ? r.year + ' 年' : '')}${kv('檢測項目', r.item)}
+      ${kv('檢測方法', r.methods)}${kv('檢測程序書', r.procs)}${kv('開工日期', r.start, 'num')}${kv('完工日期', r.end, 'num')}${kv('檢測人員', r.people)}
+      ${r.tracked && k === 'doing' ? `<div><dt>完工期限</dt><dd class="num" style="${r.overdue ? 'color:var(--bad);font-weight:700' : ''}">${esc(isoToRoc(r.due))}${r.overdue ? `（已逾期 ${r.overdueDays} 天）` : ''}${+r.ext ? `<br><span class="faint" style="font-size:13px">已展延 ${r.ext} 次</span>` : `<br><span class="faint" style="font-size:13px">${r.start ? '開工' : '取號'}日起 3 週</span>`}</dd></div>` : ''}
+    </dl>
+    <p class="faint" style="font-size:12px;margin:12px 2px 0">取號：${esc(r.by)} ${esc(r.at)}${r.modBy ? `<br>最後修改：${esc(r.modBy)} ${esc(r.modAt)}` : ''}</p>
+    ${!canEdit(r) && k !== 'blank' ? '<p class="faint" style="font-size:12px;margin:6px 2px 0">只有取號人、檢測人員或管理員可以修改此筆。</p>' : ''}`, btns);
+}
+function showEdit(r) {
+  openSheet(`編輯 ${r.no}`, '<form id="edit-form"></form>', [
+    { label: '取消', ghost: true, fn: () => showDetail(r.no) },
+    { label: '儲存', fn: async btn => {
+      const err = ef.validate(); if (err) return toast(err, true);
+      busy(btn, true, '儲存中…');
+      try {
+        const j = await api('update', { cat: S.cat, no: r.no, data: ef.data() });
+        Object.assign(r, j.record); renderList(); toast('已儲存'); showDetail(r.no);
+      } catch (e) { toast(e.message, true); busy(btn, false); }
+    } },
+  ], true);
+  const ef = buildForm($('#edit-form'), status(r)[0] === 'blank' ? { people: S.user.name } : r);
+}
+async function doClear(r) {
+  return doClear0(r);
+}
+async function doExtend(r) {
+  const today = todayIso();
+  const base = r.due > today ? r.due : today;
+  const d = new Date(base + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 21);
+  const nd = d.toISOString().slice(0, 10);
+  if (!confirm(`${r.no} 展延 3 週？\n新的完工期限：${isoToRoc(nd)}${+r.ext >= 1 ? '\n（第 ' + (+r.ext + 1) + ' 次展延，會通知管理員）' : ''}`)) return;
+  $('#loading').hidden = false;
+  try {
+    const j = await api('extend', { cat: S.cat, no: r.no });
+    Object.assign(r, j.record); renderList(); toast(`已展延，新期限 ${isoToRoc(r.due)}`); showDetail(r.no);
+  } catch (e) { toast(e.message, true); }
+  finally { $('#loading').hidden = true; }
+}
+async function doClear0(r) {
+  if (!confirm(`確定把 ${r.no} 留空？\n內容會清除，但編號保留、不會再被使用。`)) return;
+  $('#loading').hidden = false;
+  try {
+    const j = await api('clear', { cat: S.cat, no: r.no });
+    Object.assign(r, j.record); renderList(); toast(`${r.no} 已留空`); showDetail(r.no);
+  } catch (e) { toast(e.message, true); }
+  finally { $('#loading').hidden = true; }
+}
+
+/* ---------------- 抽屜 ---------------- */
+let sheetOpen = false, sheetPushed = false;
+function openSheet(title, html, buttons = [], keep) {
+  $('#sheet-t').textContent = title;
+  $('#sheet-b').innerHTML = html; $('#sheet-b').scrollTop = 0; $('#sheet-b').onclick = null;
+  const f = $('#sheet-f'); f.innerHTML = '';
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'btn' + (b.ghost ? ' ghost' : '') + (b.danger ? ' danger' : '');
+    el.textContent = b.label; el.onclick = () => b.fn(el); f.appendChild(el);
+  });
+  f.hidden = !buttons.length;
+  if (!sheetOpen) {
+    $('#sheet-bg').hidden = false; $('#sheet').hidden = false;
+    requestAnimationFrame(() => { $('#sheet-bg').classList.add('show'); $('#sheet').classList.add('show'); });
+    document.body.style.overflow = 'hidden';
+    history.pushState({ sheet: 1 }, ''); sheetPushed = true; sheetOpen = true;
+  }
+}
+function closeSheet(fromNav) {
+  if (!sheetOpen) return;
+  sheetOpen = false;
+  $('#sheet-bg').classList.remove('show'); $('#sheet').classList.remove('show');
+  document.body.style.overflow = '';
+  setTimeout(() => { if (!sheetOpen) { $('#sheet-bg').hidden = true; $('#sheet').hidden = true; } }, 250);
+  if (sheetPushed && !fromNav) { sheetPushed = false; history.back(); } else sheetPushed = false;
+}
+window.addEventListener('popstate', () => { if (sheetOpen) { sheetPushed = false; closeSheet(true); } });
+$('#sheet-x').onclick = () => closeSheet();
+$('#sheet-bg').onclick = () => closeSheet();
+document.addEventListener('click', e => { const c = e.target.closest('[data-copy]'); if (c) copy(c.dataset.copy); });
+
+/* ---------------- 示範模式（API_URL 留空時使用，資料純屬虛構） ---------------- */
+const Mock = (() => {
+  const rocY = () => new Date(Date.now() + 8 * 3600e3).getUTCFullYear() - 1911;
+  const now = () => new Date(Date.now() + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 19);
+  const Y = rocY();
+  const people = [
+    { name: '王小明', code: '123456', section: '示範一課', admin: true, pw: '' },
+    { name: '李小華', code: '234567', section: '示範一課', admin: false, pw: '' },
+    { name: '陳大同', code: '345678', section: '示範二課', admin: false, pw: '' },
+    { name: '林美玲', code: '456789', section: '示範二課', admin: false, pw: '' },
+  ];
+  const rec = (no, wo, item, m, p, s, e, ppl, by) => ({ no, year: no.slice(0, 3), wo, item, methods: m, procs: p, start: s, end: e, people: ppl, by, at: '', modBy: '', modAt: '', due: '', ext: '', remind: '' });
+  const tIso = (n = 0) => new Date(Date.now() + 8 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+  const toRoc = iso => `${+iso.slice(0, 4) - 1911}/${iso.slice(5, 7)}/${iso.slice(8, 10)}`;
+  const addD = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const deco = r => {
+    const o = { ...r };
+    o.status = blank(o) ? 'blank' : (o.end ? 'done' : 'doing');
+    o.tracked = !!o.at; o.overdue = false; o.overdueDays = 0;
+    if (o.tracked && o.status === 'doing') {
+      const m = /^(\d{2,3})\/(\d{2})\/(\d{2})$/.exec(o.start);
+      const base = m ? `${+m[1] + 1911}-${m[2]}-${m[3]}` : o.at.slice(0, 10);
+      if (!o.due) o.due = addD(base, 21);
+      if (tIso() > o.due) { o.overdue = true; o.overdueDays = Math.round((new Date(tIso()) - new Date(o.due)) / 864e5); }
+    }
+    return o;
+  };
+  const db = {
+    '場內': [
+      rec(`${Y - 1}118`, 'HA53314123001', '示範機組 轉子葉片', 'PT', 'QT-QS-078', `${Y - 1}/12/20`, `${Y - 1}/12/21`, '王小明', '王小明'),
+      rec(`${Y}001`, 'HA53314153046', '示範水車 動輪(複檢)', 'PT', 'QT-QS-078', `${Y}/01/06`, `${Y}/01/06`, '李小華', '李小華'),
+      rec(`${Y}002`, 'M54', '吊車上、下吊鉤', 'MT', 'QT-QS-094', `${Y}/01/13`, `${Y}/01/13`, '陳大同', '陳大同'),
+      rec(`${Y}003`, '', '', '', '', '', '', '', '李小華'),
+      rec(`${Y}004`, 'IE53314154015', '防火材試驗', 'MT', 'QT-QS-094', `${Y}/02/11`, `${Y}/02/12`, '王小明、林美玲', '王小明'),
+      Object.assign(rec(`${Y}005`, 'HA53314153044', '示範 GT #3 IGV 導軌', 'PT', 'QT-QS-078', toRoc(tIso(-30)), '', '李小華、陳大同', '李小華'), { at: tIso(-30) + ' 09:12:00' }),
+      Object.assign(rec(`${Y}006`, 'M54', '吊車上、下吊鉤', 'MT', 'QT-QS-094', toRoc(tIso(-25)), '', '王小明', '王小明'), { at: tIso(-25) + ' 14:03:00', due: tIso(17), ext: '1' }),
+      Object.assign(rec(`${Y}007`, 'HA53314153050', '示範水車 導翼(成品檢查)', 'PT', 'QT-QS-078', toRoc(tIso(-5)), '', '李小華', '李小華'), { at: tIso(-5) + ' 10:40:00' }),
+    ],
+    '場外': [rec(`${Y}001`, 'HA53314153021', '示範電廠 氣渦輪轉子', 'UT、PT', 'QT-QS-010、QT-QS-078', `${Y}/03/02`, `${Y}/03/05`, '陳大同、李小華', '陳大同')],
+  };
+  const opts = { methods: ['PT', 'MT', 'UT', 'VT', 'ET', 'RT', 'HT', 'LT', 'TK', 'Gn'], procs: ['QT-QS-078', 'QT-QS-094', 'QT-QS-010', 'QT-QS-011', 'QT-QS-098', 'QT-QS-106', 'QT-MD-006'], autoProc: { PT: ['QT-QS-078'], MT: ['QT-QS-094'] } };
+  const blank = r => !(r.wo || r.item || r.methods || r.procs || r.start || r.end || r.people);
+  const maxSeq = {};
+  const cur = c => { const y = String(Y); let m = maxSeq[c] || 0; db[c].forEach(r => { if (r.no.startsWith(y)) m = Math.max(m, +r.no.slice(3)); }); return m; };
+  const fmt = s => String(Y) + String(s).padStart(3, '0');
+  const boot = () => ({ year: Y, categories: ['場內', '場外'], people: people.filter(p => p.active !== false).map(p => ({ name: p.name, section: p.section })), options: opts, maxQty: 10,
+    summary: Object.fromEntries(['場內', '場外'].map(c => { const rs = db[c].filter(r => r.year === String(Y)); return [c, { count: rs.length, blank: rs.filter(blank).length, overdue: db[c].map(deco).filter(r => r.overdue).length, next: fmt(cur(c) + 1) }]; })) });
+  const clean = d => ({ wo: (d.wo || '').toUpperCase(), item: d.item || '', methods: (d.methods || []).join('、'), procs: (d.procs || []).join('、'), start: d.start || '', end: d.end || '', people: (d.people || []).join('、') });
+  const userOf = t => { const p = people.find(x => 'demo.' + x.name === t); if (!p) { const e = { ok: false, error: '請重新登入', auth: true }; throw e; } return p; };
+  return {
+    async call(b) {
+      await new Promise(r => setTimeout(r, 250));
+      try {
+        if (b.action === 'config') return { ok: true, line: { enabled: false } };
+        if (b.action === 'login') {
+          const p = people.find(x => x.active !== false && x.name === String(b.name).replace(/\s/g, '') && (x.pw || x.code) === String(b.code).trim());
+          if (!p) return { ok: false, error: '姓名或密碼錯誤' };
+          return Object.assign({ ok: true, token: 'demo.' + p.name, user: { name: p.name, admin: p.admin, section: p.section, defaultPw: !p.pw } }, boot());
+        }
+        const u = userOf(b.token);
+        const uo = { name: u.name, admin: u.admin, section: u.section, defaultPw: !u.pw };
+        if (b.action === 'bootstrap') return Object.assign({ ok: true, user: uo }, boot());
+        if (b.action === 'changePassword') {
+          if ((u.pw || u.code) !== b.oldPw) return { ok: false, error: '目前密碼錯誤' };
+          if (b.newPw === u.code) return { ok: false, error: '新密碼不可與姓名代號相同' };
+          u.pw = b.newPw; return { ok: true, token: b.token, user: Object.assign(uo, { defaultPw: false }) };
+        }
+        if (b.action === 'users') return u.admin ? { ok: true, users: people.map(p => ({ name: p.name, section: p.section, admin: p.admin, active: p.active !== false, custom: !!p.pw })) } : { ok: false, error: '只有管理員可以使用此功能' };
+        if (b.action === 'syncPeople') {
+          if (!u.admin) return { ok: false, error: '只有管理員可以使用此功能' };
+          const inF = Object.fromEntries(b.people.map(p => [p.name, p])), by = Object.fromEntries(people.map(p => [p.name, p]));
+          const d = { added: b.people.filter(p => !by[p.name]).map(p => ({ name: p.name, section: p.section })),
+            disabled: people.filter(p => p.active !== false && !inF[p.name] && p.name !== u.name).map(p => ({ name: p.name, section: p.section, admin: p.admin })),
+            reactivated: people.filter(p => p.active === false && inF[p.name]).map(p => ({ name: p.name, section: p.section })),
+            section: b.people.filter(p => by[p.name] && p.section && p.section !== by[p.name].section).map(p => ({ name: p.name, from: by[p.name].section, to: p.section })),
+            code: b.people.filter(p => by[p.name] && p.code !== by[p.name].code).map(p => ({ name: p.name, custom: !!by[p.name].pw })),
+            skipped: people.filter(p => !inF[p.name] && p.name === u.name).map(p => ({ name: p.name, reason: '目前登入的管理員，不會停用自己' })) };
+          const changes = d.added.length + d.disabled.length + d.reactivated.length + d.section.length + d.code.length;
+          if (!b.apply) return { ok: true, diff: d, total: b.people.length, changes };
+          d.disabled = d.disabled.filter(x => !(b.keep || []).includes(x.name));
+          d.added.forEach(a => people.push({ name: a.name, code: inF[a.name].code, section: a.section, admin: false, pw: '' }));
+          d.disabled.forEach(x => by[x.name].active = false);
+          d.reactivated.forEach(x => by[x.name].active = true);
+          b.people.forEach(p => { if (by[p.name]) { if (p.section) by[p.name].section = p.section; by[p.name].code = p.code; } });
+          return { ok: true, diff: d, total: b.people.length, applied: true };
+        }
+        if (b.action === 'resetPassword') { if (!u.admin) return { ok: false, error: '只有管理員可以使用此功能' }; people.find(p => p.name === b.target).pw = ''; return { ok: true }; }
+        if (b.action === 'list') return { ok: true, records: db[b.cat].map(deco), years: [...new Set(db[b.cat].map(r => r.year))].sort().reverse(), nextPreview: fmt(cur(b.cat) + 1) };
+        if (b.action === 'draw') {
+          const d = clean(b.data); if (!d.item) return { ok: false, error: '請填寫檢測項目' };
+          let s = cur(b.cat); const out = [];
+          for (let i = 0; i < b.qty; i++) { s++; const r = Object.assign(rec(fmt(s), '', '', '', '', '', '', '', u.name), d, { at: now() }); db[b.cat].push(r); out.push(deco(r)); }
+          maxSeq[b.cat] = s;
+          return { ok: true, numbers: out.map(r => r.no), records: out };
+        }
+        const r = db[b.cat].find(x => x.no === b.no); if (!r) return { ok: false, error: '找不到報告編號' };
+        if (b.action === 'update') {
+          if (!(u.admin || r.by === u.name || r.people.split('、').includes(u.name))) return { ok: false, error: '只有取號人、該報告的檢測人員或管理員可以修改' };
+          Object.assign(r, clean(b.data), { modBy: u.name, modAt: now() }); return { ok: true, record: deco(r) };
+        }
+        if (b.action === 'extend') {
+          if (!(u.admin || r.by === u.name || r.people.split('、').includes(u.name))) return { ok: false, error: '只有取號人、該報告的檢測人員或管理員可以展延' };
+          const cur0 = deco(r); const base = cur0.due > tIso() ? cur0.due : tIso();
+          Object.assign(r, { due: addD(base, 21), ext: String((+r.ext || 0) + 1), modBy: u.name, modAt: now() }); return { ok: true, record: deco(r) };
+        }
+        if (b.action === 'clear') {
+          if (!(u.admin || r.by === u.name)) return { ok: false, error: '只有取號人或管理員可以把編號留空' };
+          Object.assign(r, { wo: '', item: '', methods: '', procs: '', start: '', end: '', people: '', due: '', ext: '', modBy: u.name, modAt: now() }); return { ok: true, record: deco(r) };
+        }
+        return { ok: false, error: '未知的動作' };
+      } catch (e) { return e; }
+    },
+  };
+})();
+
+/* ---------------- 啟動 ---------------- */
+(async function init() {
+  if (!API_URL) { $('#demo-bar').hidden = false; $('#demo-hint').hidden = false; }
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('cat') && qs.get('no')) { try { sessionStorage.setItem('rn_pending', JSON.stringify({ cat: qs.get('cat'), no: qs.get('no'), act: qs.get('act') || '' })); } catch (e) {} }
+  const lineCode = qs.get('code'), lineState = qs.get('state'), lineErr = qs.get('error');
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  try { S.cfg = await api('config'); } catch (e) { S.cfg = { line: { enabled: false } }; }
+  if (lineOn()) { $('#lg-line').hidden = false; $('#lg-line-btn').onclick = () => startLine('login'); }
+  if (lineErr) setTimeout(() => toast('已取消 LINE 登入', true), 300);
+  const sess = store.get('rn_session');
+  if (sess && sess.token && sess.exp > Date.now()) {
+    S.token = sess.token;
+    $('#loading').hidden = false;
+    try {
+      const j = await api('bootstrap');
+      S.boot = j; S.user = j.user; bindUser();
+    } catch (e) { S.token = null; store.del('rn_session'); }
+    $('#loading').hidden = true;
+  }
+  const last = store.get('rn_last'); if (last) $('#lg-name').value = last;
+  const restored = !!S.token;
+  if (lineCode) await handleLineCallback(lineCode, lineState);
+  if (!S.token && location.hash !== '#login') { history.replaceState(null, '', '#login'); }
+  route();
+  if (restored) setTimeout(runPending, 200);
+  else if (sessionStorage.getItem && (() => { try { return sessionStorage.getItem('rn_pending'); } catch (e) { return null; } })()) {
+    setTimeout(() => toast('請先登入，登入後會自動開啟該筆報告'), 300);
+  }
+})();
+</script>
+</body>
+</html>
