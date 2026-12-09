@@ -549,7 +549,8 @@ async function showUsers() {
 
 /* ---------------- LINE ---------------- */
 const lineOn = () => !!(S.cfg && S.cfg.line && S.cfg.line.enabled);
-const lineRedirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+// 優先使用後端設定的 SITE_URL（必須與 LINE Developers 的 Callback URL 完全相同），避免從不同網址進入時 redirect_uri 不符
+const lineRedirectUri = () => (S.cfg && S.cfg.line && S.cfg.line.siteUrl) || (location.origin + location.pathname.replace(/index\.html$/, ''));
 function startLine(mode) {
   const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
   try { sessionStorage.setItem('rn_line', JSON.stringify({ st, mode })); } catch (e) {}
