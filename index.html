@@ -904,8 +904,7 @@ $('#draw-btn').onclick = async () => {
   try {
     const j = await api('draw', { cat: S.cat, qty, data: drawForm.data() });
     j.records.forEach(r => S.records.push(r));
-    const last = j.numbers[j.numbers.length - 1];
-    const next = String(+last + 1);
+    const next = j.next || String(+j.numbers[j.numbers.length - 1] + 1); // 後端回傳的實際下一號（可能是補空缺的號碼）
     S.boot.summary[S.cat] = Object.assign({}, S.boot.summary[S.cat], { next, count: ((S.boot.summary[S.cat] || {}).count || 0) + j.numbers.length });
     $('#next-no').textContent = next;
     drawForm.reset();
@@ -1006,6 +1005,7 @@ function showDetail(no) {
   const kv = (a, b, cls) => `<div><dt>${a}</dt><dd class="${cls || ''}">${b ? esc(b) : '<span class="faint">—</span>'}</dd></div>`;
   const btns = [];
   if (k !== 'blank' && canClear(r)) btns.push({ label: '留空', danger: true, fn: () => doClear(r) });
+  if (k === 'blank' && S.user.admin) btns.push({ label: '釋出號碼', danger: true, fn: () => doRelease(r) });
   if (r.tracked && k === 'doing' && canEdit(r)) btns.push({ label: '展延 3 週', ghost: true, fn: () => doExtend(r) });
   if (canEdit(r) || (k === 'blank' && canClear(r))) btns.push({ label: k === 'blank' ? '填寫此號' : '編輯', fn: () => showEdit(r) });
   if (!btns.length) btns.push({ label: '關閉', ghost: true, fn: () => closeSheet() });
@@ -1020,7 +1020,8 @@ function showDetail(no) {
       ${r.tracked && k === 'doing' ? `<div><dt>完工期限</dt><dd class="num" style="${r.overdue ? 'color:var(--bad);font-weight:700' : ''}">${esc(isoToRoc(r.due))}${r.overdue ? `（已逾期 ${r.overdueDays} 天）` : ''}${+r.ext ? `<br><span class="faint" style="font-size:13px">已展延 ${r.ext} 次</span>` : `<br><span class="faint" style="font-size:13px">${r.start ? '開工' : '取號'}日起 3 週</span>`}</dd></div>` : ''}
     </dl>
     <p class="faint" style="font-size:12px;margin:12px 2px 0">取號：${esc(r.by)} ${esc(r.at)}${r.modBy ? `<br>最後修改：${esc(r.modBy)} ${esc(r.modAt)}` : ''}</p>
-    ${!canEdit(r) && k !== 'blank' ? '<p class="faint" style="font-size:12px;margin:6px 2px 0">只有取號人、檢測人員或管理員可以修改此筆。</p>' : ''}`, btns);
+    ${!canEdit(r) && k !== 'blank' ? '<p class="faint" style="font-size:12px;margin:6px 2px 0">只有取號人、檢測人員或管理員可以修改此筆。</p>' : ''}
+    ${k === 'blank' && S.user.admin ? '<p class="faint" style="font-size:12px;margin:6px 2px 0">「釋出號碼」會刪除這一列，號碼重新開放給下一個取號的人。</p>' : ''}`, btns);
 }
 function showEdit(r) {
   openSheet(`編輯 ${r.no}`, '<form id="edit-form"></form>', [
@@ -1038,6 +1039,19 @@ function showEdit(r) {
 }
 async function doClear(r) {
   return doClear0(r);
+}
+async function doRelease(r) {
+  if (!confirm(`釋出 ${r.no}？\n\n這一列會從試算表刪除，號碼重新開放，\n下一個取號的人會優先拿到 ${r.no}。\n（會記錄在異動紀錄）`)) return;
+  $('#loading').hidden = false;
+  try {
+    const j = await api('release', { cat: S.cat, no: r.no });
+    S.records = S.records.filter(x => x.no !== r.no);
+    S.boot.summary[S.cat] = Object.assign({}, S.boot.summary[S.cat], { next: j.next });
+    $('#next-no').textContent = j.next;
+    closeSheet(); renderList();
+    toast(`${r.no} 已釋出，下一號：${j.next}`);
+  } catch (e) { toast(e.message, true); }
+  finally { $('#loading').hidden = true; }
 }
 async function doExtend(r) {
   const today = todayIso();
@@ -1136,11 +1150,11 @@ const Mock = (() => {
   };
   const opts = { methods: ['PT', 'MT', 'UT', 'VT', 'ET', 'RT', 'HT', 'LT', 'TK', 'Gn'], procs: ['QT-QS-078', 'QT-QS-094', 'QT-QS-010', 'QT-QS-011', 'QT-QS-098', 'QT-QS-106', 'QT-MD-006'], autoProc: { PT: ['QT-QS-078'], MT: ['QT-QS-094'] } };
   const blank = r => !(r.wo || r.item || r.methods || r.procs || r.start || r.end || r.people);
-  const maxSeq = {};
-  const cur = c => { const y = String(Y); let m = maxSeq[c] || 0; db[c].forEach(r => { if (r.no.startsWith(y)) m = Math.max(m, +r.no.slice(3)); }); return m; };
+  // 示範模式也採「補空缺」：找出從 001 起第一個沒用過的流水號
+  const freeSeq = (c, extra = []) => { const used = new Set(db[c].filter(r => r.no.startsWith(String(Y))).map(r => +r.no.slice(3)).concat(extra)); let q = 1; while (used.has(q)) q++; return q; };
   const fmt = s => String(Y) + String(s).padStart(3, '0');
   const boot = () => ({ year: Y, categories: ['場內', '場外'], people: people.filter(p => p.active !== false).map(p => ({ name: p.name, section: p.section })), options: opts, maxQty: 10,
-    summary: Object.fromEntries(['場內', '場外'].map(c => { const rs = db[c].filter(r => r.year === String(Y)); return [c, { count: rs.length, blank: rs.filter(blank).length, overdue: db[c].map(deco).filter(r => r.overdue).length, next: fmt(cur(c) + 1) }]; })) });
+    summary: Object.fromEntries(['場內', '場外'].map(c => { const rs = db[c].filter(r => r.year === String(Y)); return [c, { count: rs.length, blank: rs.filter(blank).length, overdue: db[c].map(deco).filter(r => r.overdue).length, next: fmt(freeSeq(c)) }]; })) });
   const clean = d => ({ wo: (d.wo || '').toUpperCase(), item: d.item || '', methods: (d.methods || []).join('、'), procs: (d.procs || []).join('、'), start: d.start || '', end: d.end || '', people: (d.people || []).join('、') });
   const userOf = t => { const p = people.find(x => 'demo.' + x.name === t); if (!p) { const e = { ok: false, error: '請重新登入', auth: true }; throw e; } return p; };
   return {
@@ -1181,18 +1195,25 @@ const Mock = (() => {
           return { ok: true, diff: d, total: b.people.length, applied: true };
         }
         if (b.action === 'resetPassword') { if (!u.admin) return { ok: false, error: '只有管理員可以使用此功能' }; people.find(p => p.name === b.target).pw = ''; return { ok: true }; }
-        if (b.action === 'list') return { ok: true, records: db[b.cat].map(deco), years: [...new Set(db[b.cat].map(r => r.year))].sort().reverse(), nextPreview: fmt(cur(b.cat) + 1) };
+        if (b.action === 'list') return { ok: true, records: db[b.cat].map(deco), years: [...new Set(db[b.cat].map(r => r.year))].sort().reverse(), nextPreview: fmt(freeSeq(b.cat)) };
         if (b.action === 'draw') {
           const d = clean(b.data); if (!d.item) return { ok: false, error: '請填寫檢測項目' };
-          let s = cur(b.cat); const out = [];
-          for (let i = 0; i < b.qty; i++) { s++; const r = Object.assign(rec(fmt(s), '', '', '', '', '', '', '', u.name), d, { at: now() }); db[b.cat].push(r); out.push(deco(r)); }
-          maxSeq[b.cat] = s;
-          return { ok: true, numbers: out.map(r => r.no), records: out };
+          const out = [];
+          for (let i = 0; i < b.qty; i++) { const r = Object.assign(rec(fmt(freeSeq(b.cat)), '', '', '', '', '', '', '', u.name), d, { at: now() }); db[b.cat].push(r); out.push(deco(r)); }
+          return { ok: true, numbers: out.map(r => r.no), next: fmt(freeSeq(b.cat)), records: out };
         }
         const r = db[b.cat].find(x => x.no === b.no); if (!r) return { ok: false, error: '找不到報告編號' };
         if (b.action === 'update') {
           if (!(u.admin || r.by === u.name || r.people.split('、').includes(u.name))) return { ok: false, error: '只有取號人、該報告的檢測人員或管理員可以修改' };
           Object.assign(r, clean(b.data), { modBy: u.name, modAt: now() }); return { ok: true, record: deco(r) };
+        }
+        if (b.action === 'release') {
+          if (!u.admin) return { ok: false, error: '只有管理員可以使用此功能' };
+          if (!blank(r)) return { ok: false, error: r.no + ' 有內容，只有空號可以釋出（請先「留空」）' };
+          db[b.cat].splice(db[b.cat].indexOf(r), 1);
+          const used = new Set(db[b.cat].filter(x => x.year === String(Y)).map(x => +x.no.slice(3)));
+          let q = 1; while (used.has(q)) q++;
+          return { ok: true, released: r.no, next: fmt(q) };
         }
         if (b.action === 'extend') {
           if (!(u.admin || r.by === u.name || r.people.split('、').includes(u.name))) return { ok: false, error: '只有取號人、該報告的檢測人員或管理員可以展延' };
